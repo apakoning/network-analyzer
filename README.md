@@ -2,7 +2,7 @@
 
 [![Checks](https://github.com/apakoning/network-analyzer/actions/workflows/python-checks.yml/badge.svg)](https://github.com/apakoning/network-analyzer/actions/workflows/python-checks.yml)
 
-Track a Linux connection over time: collect download/upload speed, latency and jitter into CSV, print statistical summaries, and generate separate throughput and latency graphs.
+A Linux network monitoring tool that measures internet download and upload speeds, latency, and jitter over time. It saves measurements to CSV and creates summaries and graphs, helping you spot performance patterns and investigate intermittent connection problems.
 
 Built from a practical need to document connection behaviour beyond a single speed test. Collection, cleaning, analysis and plotting are separate components.
 
