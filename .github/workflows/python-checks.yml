@@ -4,9 +4,10 @@ permissions:
   contents: read
 jobs:
   checks:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     name: Python ${{ matrix.python-version }} / pandas ${{ matrix.pandas-series }}
     strategy:
+      fail-fast: false
       matrix:
         include:
           - python-version: '3.9'

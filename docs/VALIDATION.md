@@ -42,3 +42,5 @@ New checks prove both token directions: a heartbeat from a separate connection b
 `001_initial.sql` is unchanged. The heartbeat process integration/crash test now inspects the compact liveness table. Raw measurements, shutdowns and gap events remain append-only; there is no general automatic evidence-pruning policy.
 
 The required real iputils and physical suspend/resume checks remain **pending**, not replaced by these automated tests. See [HARDWARE_SMOKE.md](HARDWARE_SMOKE.md) for the deployment-host procedure. Do not merge until those results are reviewed.
+
+The first follow-up CI attempt failed before tests because `ubuntu-latest` selected Ubuntu 26.04 and `setup-python` had no Python 3.9 build for it. CI is now pinned to Ubuntu 22.04, and matrix fail-fast is disabled so compatibility jobs can finish independently. This runner setup failure is not recorded as a successful test run.
