@@ -6,3 +6,6 @@ __pycache__/
 *.pid
 netlog.csv
 netlog_*.png
+*.sqlite3*
+*.csv.meta.json
+netlog-export.csv
