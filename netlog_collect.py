@@ -181,16 +181,31 @@ def run_speedtest(skip=False):
 
 def health(db, session, kind="heartbeat", details=None):
     when, clock = stamp()
-    with transaction(db):
-        insert(
-            db,
-            "health_events",
-            session_id=session,
-            time_utc=when,
-            boottime_ns=clock,
-            kind=kind,
-            details_json=dumps(details or {}),
-        )
+    with transaction(db, bump=kind != "heartbeat"):
+        if kind == "heartbeat":
+            # Only the latest evidence of liveness is needed after a crash.
+            # Do not invalidate an import preview or grow the raw event history.
+            db.execute(
+                """INSERT INTO session_liveness
+                   (session_id,last_utc,last_boottime_ns,heartbeat_count)
+                   VALUES (?,?,?,1)
+                   ON CONFLICT(session_id) DO UPDATE SET
+                     last_utc=excluded.last_utc,
+                     last_boottime_ns=excluded.last_boottime_ns,
+                     heartbeat_count=session_liveness.heartbeat_count+1
+                   WHERE excluded.last_boottime_ns >= session_liveness.last_boottime_ns""",
+                (session, when, clock),
+            )
+        else:
+            insert(
+                db,
+                "health_events",
+                session_id=session,
+                time_utc=when,
+                boottime_ns=clock,
+                kind=kind,
+                details_json=dumps(details or {}),
+            )
 
 
 class Heartbeat:

@@ -57,7 +57,7 @@ python netlog_db.py import /path/to/netlog.csv \
   --host my-pc --collector wired --timezone America/Paramaribo
 ```
 
-This command only previews. Review its `added`, `skipped`, `flagged` and per-row results. Repeat with `--commit --expect-plan TOKEN`, using the returned `plan` token. If the file or database changed, preview again. Prefer stopping collection while reviewing an import so heartbeats do not invalidate the token.
+This command only previews. Review its `added`, `skipped`, `flagged` and per-row results. Repeat with `--commit --expect-plan TOKEN`, using the returned `plan` token. If the input file or import-relevant database state changed, preview again. Heartbeats do not invalidate the token. Measurements, session changes, non-heartbeat health events, imports and decisions still do; preview after a collection window finishes and commit before the next write, or stop collection if you need more review time.
 
 Matching uses normalised values within one source and preserves occurrence counts. Existing active measurements survive conflicting imports; new conflicting versions are pending. When two conflicting versions first arrive together, both are pending. Original file bytes and row fields are retained. See [conflict review and reversal](USAGE.md#conflict-review).
 
@@ -69,7 +69,7 @@ Matching uses normalised values within one source and preserves occurrence count
 - Latency and jitter use successful replies. Jitter is the mean absolute difference between consecutive successful RTT samples, including across failed probes. A single successful reply has zero calculable successive difference. Raw `<` RTT bounds remain marked in the probe record; window calculations use the reported bound.
 - Speed tests transfer substantial data. They run after baseline pings, with their own start/end times and status. `--no-speedtest` records an explicit skipped status.
 - UTC timestamps are accompanied by Linux `CLOCK_BOOTTIME` readings and a boot ID. Clock readings are comparable only within the same boot. Missed deadlines and detected suspension produce health gaps, never catch-up bursts.
-- Session heartbeats persist every five seconds, including during blocking commands. After an unclean stop, the period following the last committed evidence is unknown. Incomplete windows retain their probes but are not exported as complete measurements.
+- Session heartbeats persist every five seconds, including during blocking commands. Migration `002_session_liveness.sql` keeps one mutable last-seen row per session rather than appending every heartbeat; prior heartbeat history remains intact. After an unclean stop, the period following the last committed evidence is unknown. Incomplete windows retain their probes but are not exported as complete measurements.
 - `--router ADDRESS` makes a session-start reachability check. No reply means local reachability could not be assessed with that probe; it does not prove the router or line failed.
 - Graphs show gaps and red failure markers. Percentile problem flags remain relative indicators, not fixed service-level thresholds or proof of provider fault.
 - Reports require a timezone. Hour-of-day summaries combine repeated DST hours; chronological graphs include UTC offsets to distinguish them.
@@ -102,3 +102,9 @@ The example is synthetic. Tests use simulated iputils output and temporary execu
 ## Origin and license
 
 Extracted from [Handy-Scripts](https://github.com/apakoning/Handy-Scripts/tree/main/network/Network-Analyzer). Earlier history remains there. [MIT](LICENSE). Maintained by [Alain A.P. Koningverdraag](https://github.com/apakoning).
+
+## Compatibility and merge checks
+
+The supported dependency remains `pandas>=2.0,<3.0`. CI also exercises pandas 3.x on Python 3.12 by deliberately overriding that range in a separate matrix entry; passing local tests alone does not widen the supported requirement. See [validation](docs/VALIDATION.md).
+
+Do not merge stage one until a real iputils collection and suspend/resume check have passed on the deployment hardware. Follow [the hardware smoke procedure](docs/HARDWARE_SMOKE.md); offline fixtures do not satisfy this check.

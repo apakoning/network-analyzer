@@ -106,11 +106,12 @@ def connect(path=DEFAULT_DB, initialize=True):
 
 
 @contextmanager
-def transaction(db):
+def transaction(db, bump=True):
     db.execute("BEGIN IMMEDIATE")
     try:
         yield
-        db.execute("UPDATE meta SET value=value+1 WHERE key='revision'")
+        if bump:
+            db.execute("UPDATE meta SET value=value+1 WHERE key='revision'")
         db.commit()
     except BaseException:
         db.rollback()

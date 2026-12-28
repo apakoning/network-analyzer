@@ -81,4 +81,14 @@ bash netlog_watch.sh tail
 bash netlog_watch.sh stop
 ```
 
-`NETLOG_DB_FILE` changes the database; `NETLOG_LOG_FILE` changes only the generated export. The default export is `netlog-export.csv`, separate from historical `netlog.csv`. A custom export path is replaced each time; do not point it at an original CSV you want to retain. Stop requests are asynchronous; check status/output before immediately restarting. A database-level advisory collector lock also prevents duplicate writers started outside the wrapper. Import/export can run alongside collection, although collection invalidates import preview tokens whenever its evidence revision advances.
+`NETLOG_DB_FILE` changes the database; `NETLOG_LOG_FILE` changes only the generated export. The default export is `netlog-export.csv`, separate from historical `netlog.csv`. A custom export path is replaced each time; do not point it at an original CSV you want to retain. Stop requests are asynchronous; check status/output before immediately restarting. A database-level advisory collector lock also prevents duplicate writers started outside the wrapper. Import/export can run alongside collection. Five-second heartbeats update the per-session last-seen row without advancing the import revision, so they do not invalidate previews. Actual measurements, session changes, non-heartbeat health events, imports and decisions still invalidate a preview. Preview after a collection window finishes and commit before the next such write; stop collection if you need a longer review interval.
+
+## Heartbeat retention and schema upgrades
+
+Stop older collector processes before upgrading; an old executable would keep appending its legacy heartbeat events. Opening the database with the new code applies `002_session_liveness.sql` transactionally. It seeds the latest heartbeat per session from existing history without changing `001_initial.sql`, its checksum, or the original events. New heartbeat writes update one last-seen row per session and leave the import revision alone.
+
+This bounds heartbeat **row growth**, not all storage or I/O. Probes, completed windows, session records, gaps and original imports remain append-only, and a new session adds another liveness row. There is no automatic evidence pruning. For long-running deployments, archive closed datasets and start a separate database under an explicit retention policy. Use SQLite's backup API for a live database; do not copy just its main file while WAL writes are active. A long read transaction can delay WAL checkpointing.
+
+The compact table intentionally does not retain every heartbeat's timing. It supplies the last committed evidence of liveness after an unclean stop; explicit gap/shutdown records and raw measurements remain available for future coverage calculations. It is not a heartbeat-history availability metric.
+
+Before merging, perform [the real-hardware smoke procedure](docs/HARDWARE_SMOKE.md). Keep pandas 3 compatibility testing separate from the supported requirements until the CI result has been reviewed.

@@ -65,7 +65,7 @@ class DatabaseTests(unittest.TestCase):
     def test_migrations_idempotent_and_evidence_immutable(self):
         s.migrate(self.db)
         self.assertEqual(
-            self.db.execute("SELECT count(*) FROM schema_migrations").fetchone()[0], 1
+            self.db.execute("SELECT count(*) FROM schema_migrations").fetchone()[0], 2
         )
         self.import_(self.csv([self.row()]))
         with self.assertRaises(sqlite3.IntegrityError):
@@ -76,9 +76,9 @@ class DatabaseTests(unittest.TestCase):
     def test_failed_migration_rolls_back_all_pending_changes(self):
         directory = self.root / "migrations"
         directory.mkdir()
-        real = Path(s.__file__).with_name("migrations") / "001_initial.sql"
-        (directory / real.name).write_bytes(real.read_bytes())
-        (directory / "002_failure.sql").write_text(
+        for real in Path(s.__file__).with_name("migrations").glob("*.sql"):
+            (directory / real.name).write_bytes(real.read_bytes())
+        (directory / "003_failure.sql").write_text(
             "CREATE TABLE temporary_table (id INTEGER);\nTHIS IS INVALID;\n"
         )
         with self.assertRaises(sqlite3.Error):
@@ -90,7 +90,7 @@ class DatabaseTests(unittest.TestCase):
         )
         self.assertEqual(
             self.db.execute("SELECT max(version) FROM schema_migrations").fetchone()[0],
-            1,
+            2,
         )
 
     def test_preview_has_no_persistent_writes(self):
@@ -607,7 +607,7 @@ print('1 packets transmitted, 1 received, 0% packet loss, time 0ms')
                     try:
                         ready = (
                             db.execute(
-                                "SELECT count(*) FROM health_events WHERE kind='heartbeat'"
+                                "SELECT COALESCE(sum(heartbeat_count),0) FROM session_liveness"
                             ).fetchone()[0]
                             >= 2
                         )
@@ -775,6 +775,158 @@ class AdditionalImportTests(DatabaseTests):
         self.assertIn("+0200", labels[0])
         self.assertIn("+0100", labels[1])
         plt.close("all")
+
+    def make_session(self, db=None):
+        db = db or self.db
+        with s.transaction(db):
+            source = s.source_id(db, "a", "netlog")
+            session = s.insert(
+                db,
+                "sessions",
+                source_id=source,
+                boot_id="test-boot",
+                started_utc="2026-12-28T12:00:00.000000Z",
+                started_boottime_ns=1,
+                software_version=s.VERSION,
+                config_json="{}",
+            )
+        return source, session
+
+    def test_heartbeat_between_preview_and_commit_preserves_token(self):
+        _, session = self.make_session()
+        file = self.csv([self.row()])
+        plan = self.preview(file)
+        revision = self.db.execute(
+            "SELECT value FROM meta WHERE key='revision'"
+        ).fetchone()[0]
+        # Match the collector: heartbeat uses an independent writer connection.
+        other = s.connect(self.path, initialize=False)
+        try:
+            c.health(other, session)
+        finally:
+            other.close()
+        self.assertEqual(
+            self.db.execute("SELECT value FROM meta WHERE key='revision'").fetchone()[
+                0
+            ],
+            revision,
+        )
+        result = t.import_csv(
+            self.db, file, "a", "netlog", "UTC", commit=True, expected_plan=plan["plan"]
+        )
+        self.assertEqual(result["added"], 1)
+        self.assertEqual(
+            self.db.execute("SELECT heartbeat_count FROM session_liveness").fetchone()[
+                0
+            ],
+            1,
+        )
+
+    def test_collection_between_preview_and_commit_invalidates_token(self):
+        source, session = self.make_session()
+        file = self.csv([self.row()])
+        plan = self.preview(file)
+        probe = c.parse_ping(ProbeTests.success, 0)
+        args = SimpleNamespace(no_speedtest=True)
+        # Use the real collection persistence path; replace only network sampling.
+        with patch.object(c, "ping_window", return_value=([probe], 0)), redirect_stdout(
+            io.StringIO()
+        ):
+            c.collect_once(self.db, session, source, args)
+        self.assertEqual(
+            self.db.execute("SELECT count(*) FROM measurements").fetchone()[0], 1
+        )
+        with self.assertRaisesRegex(ValueError, "stale"):
+            t.import_csv(
+                self.db,
+                file,
+                "a",
+                "netlog",
+                "UTC",
+                commit=True,
+                expected_plan=plan["plan"],
+            )
+        self.assertEqual(
+            self.db.execute("SELECT count(*) FROM imports").fetchone()[0], 0
+        )
+
+    def test_heartbeats_update_one_row_and_do_not_regress_last_seen(self):
+        _, session = self.make_session()
+        for clock in range(10, 110):
+            with patch.object(c, "stamp", return_value=(f"utc-{clock}", clock)):
+                c.health(self.db, session)
+        with patch.object(c, "stamp", return_value=("stale", 1)):
+            c.health(self.db, session)
+        last = self.db.execute("SELECT * FROM session_liveness").fetchone()
+        self.assertEqual(last["last_boottime_ns"], 109)
+        self.assertEqual(last["last_utc"], "utc-109")
+        self.assertEqual(last["heartbeat_count"], 100)
+        self.assertEqual(
+            self.db.execute("SELECT count(*) FROM session_liveness").fetchone()[0], 1
+        )
+        self.assertEqual(
+            self.db.execute(
+                "SELECT count(*) FROM health_events WHERE kind='heartbeat'"
+            ).fetchone()[0],
+            0,
+        )
+        c.health(self.db, session, "gap", {"reason": "test"})
+        self.assertEqual(
+            self.db.execute(
+                "SELECT count(*) FROM health_events WHERE kind='gap'"
+            ).fetchone()[0],
+            1,
+        )
+
+    def test_migration_002_preserves_001_and_backfills_last_seen(self):
+        directory = self.root / "legacy-migrations"
+        directory.mkdir()
+        original = Path(s.__file__).with_name("migrations") / "001_initial.sql"
+        (directory / original.name).write_bytes(original.read_bytes())
+        old = s.connect(self.root / "old.sqlite3", initialize=False)
+        try:
+            s.migrate(old, directory)
+            _, session = self.make_session(old)
+            with s.transaction(old):
+                for clock in (10, 20, 30):
+                    s.insert(
+                        old,
+                        "health_events",
+                        session_id=session,
+                        time_utc=f"utc-{clock}",
+                        boottime_ns=clock,
+                        kind="heartbeat",
+                        details_json="{}",
+                    )
+            checksum = old.execute(
+                "SELECT sha256 FROM schema_migrations WHERE version=1"
+            ).fetchone()[0]
+            s.migrate(old)
+            row = old.execute("SELECT * FROM session_liveness").fetchone()
+            self.assertEqual(
+                (row["last_utc"], row["last_boottime_ns"], row["heartbeat_count"]),
+                ("utc-30", 30, 3),
+            )
+            self.assertEqual(
+                old.execute(
+                    "SELECT sha256 FROM schema_migrations WHERE version=1"
+                ).fetchone()[0],
+                checksum,
+            )
+            self.assertEqual(
+                old.execute("SELECT count(*) FROM health_events").fetchone()[0], 3
+            )
+            with self.assertRaises(sqlite3.IntegrityError):
+                old.execute("DELETE FROM health_events")
+            s.migrate(old)
+            self.assertEqual(
+                old.execute("SELECT heartbeat_count FROM session_liveness").fetchone()[
+                    0
+                ],
+                3,
+            )
+        finally:
+            old.close()
 
 
 def load_tests(loader, tests, pattern):

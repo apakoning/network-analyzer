@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Keep import previews valid across heartbeat-only updates; actual collection writes still invalidate them.
+- Add migration 002 for one last-seen heartbeat row per session; preserve migration 001 checksums and legacy event history.
+- Exercise pandas 3 separately in CI while retaining the supported pandas <3 requirement.
+
 - Keep failed speed tests in reports and graphs instead of dropping the whole row.
 - Record packet loss, counts and explicit per-probe statuses in a versioned SQLite store.
 - Preserve raw observations, UTC/BOOTTIME timing, boot IDs, session settings and periodic heartbeats.
