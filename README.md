@@ -107,4 +107,4 @@ Extracted from [Handy-Scripts](https://github.com/apakoning/Handy-Scripts/tree/m
 
 The supported dependency remains `pandas>=2.0,<3.0`. CI also exercises pandas 3.x on Python 3.12 by deliberately overriding that range in a separate matrix entry; passing local tests alone does not widen the supported requirement. See [validation](docs/VALIDATION.md).
 
-Do not merge stage one until a real iputils collection and suspend/resume check have passed on the deployment hardware. Follow [the hardware smoke procedure](docs/HARDWARE_SMOKE.md); offline fixtures do not satisfy this check.
+Release 0.3.0 is approved for publication with the documented live RHEL 9.9 collection and RHEL 10.3 guest interruption/recovery results. Physical-machine suspend/resume remains untested, and the guest RTC alarm did not provide a verified automatic wake-up path. These limitations are disclosed rather than counted as passes. See [the live validation record](docs/validation-rhel-2026-12-29.md) and [the remaining hardware checks](docs/HARDWARE_SMOKE.md).

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — 2026-12-29
 
 - Keep import previews valid across heartbeat-only updates; actual collection writes still invalidate them.
 - Add migration 002 for one last-seen heartbeat row per session; preserve migration 001 checksums and legacy event history.

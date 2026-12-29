@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = "0.3.0-stage1"
+VERSION = "0.3.0"
 DEFAULT_DB = Path.home() / ".local/share/netlog/netlog.sqlite3"
 CSV_HEADER = [
     "time",

@@ -91,4 +91,4 @@ This bounds heartbeat **row growth**, not all storage or I/O. Probes, completed 
 
 The compact table intentionally does not retain every heartbeat's timing. It supplies the last committed evidence of liveness after an unclean stop; explicit gap/shutdown records and raw measurements remain available for future coverage calculations. It is not a heartbeat-history availability metric.
 
-Before merging, perform [the real-hardware smoke procedure](docs/HARDWARE_SMOKE.md). Keep pandas 3 compatibility testing separate from the supported requirements until the CI result has been reviewed.
+Release 0.3.0 is approved with the documented live results and a physical suspend/resume coverage gap. Use [the real-hardware smoke procedure](docs/HARDWARE_SMOKE.md) to complete that remaining check. Pandas 3 compatibility has a separate successful CI entry; the supported requirement remains below 3.0.

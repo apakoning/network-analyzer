@@ -71,7 +71,8 @@ loss scenario was exercised in these screenshots.
 ## Remaining scope
 
 - Physical-machine suspend/resume remains untested. The existing pre-merge
-  requirement is not marked satisfied or silently waived by this VM result.
+  requirement was not satisfied by this VM result. The maintainer subsequently
+  approved publication with the physical coverage gap explicitly disclosed.
 - Automatic RTC wake-up in this guest was unsuccessful as a usable recovery path.
   Do not repeat that procedure without first establishing a reliable way to wake
   the guest. `enabled` in an RTC wake-up attribute is not proof that a particular
@@ -81,5 +82,7 @@ loss scenario was exercised in these screenshots.
 - Keep the supplied test databases if further review is needed. The documented
   paths are in `/tmp` and may not survive reboot or cleanup.
 
-No collector code was changed to obtain or document these results. Neither a
-merge nor a release is implied by this validation record.
+No collector logic was changed to obtain or document these results. The maintainer
+subsequently authorised merge and publication with these limitations disclosed.
+Release preparation only changes the software-version label to `0.3.0`; it does
+not relabel the physical or automatic RTC wake-up checks as passed.

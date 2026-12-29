@@ -32,7 +32,8 @@ runtime commit, observed output, scope and limitations.
 Physical-machine suspend/resume remains **pending**. The guest's scheduled RTC
 wake-up did not restore usable access as planned; recovery was observed after a
 virtual key event. That result must not be labelled an automatic wake-up or
-physical-hardware pass. The pre-merge physical validation requirement is unchanged.
+physical-hardware pass. The maintainer subsequently authorised merge/publication
+with this limitation explicitly disclosed; see the release decision below.
 
 Stage one intentionally holds unresolved historical timestamps pending. It does not guess their UTC meaning or provide a general timestamp/source-editing interface. It also does not implement continuous monitoring, availability percentages, incident detection, systemd deployment or alerts.
 
@@ -56,3 +57,17 @@ The first follow-up CI attempt failed before tests because `ubuntu-latest` selec
 The corrected CI run passed all four matrix jobs, including pandas 3 compatibility:
 [Python Checks run 52399573653](https://github.com/apakoning/network-analyzer/actions/runs/52399573653).
 The supported pandas requirement remains below 3.0.
+
+
+## Release 0.3.0 decision — 29 December 2026
+
+After reviewing the live RHEL results and remaining limitations, the maintainer
+explicitly authorised merging and publishing stage one. Physical suspend/resume
+is an acknowledged coverage gap, not a successful test. The guest RTC wake-up
+problem is also disclosed. The original hardware gate is therefore deferred for
+this release with maintainer approval; no test result has been changed to passed.
+
+Runtime preparation changes the software-version identifier from `0.3.0-stage1`
+to `0.3.0`; the collection/storage logic exercised in the live tests is unchanged.
+Automated regression checks and CI are required on the release candidate. The
+supported pandas range remains below 3.0 despite successful pandas 3 CI coverage.

@@ -1,4 +1,4 @@
-# Required pre-merge hardware smoke test
+# Hardware smoke procedure and remaining coverage
 
 Status: **partially completed**. Real RHEL 9.9 collection/reporting and RHEL 10.3 VM interruption/recovery results are [recorded separately](validation-rhel-2026-12-29.md). Physical suspend/resume remains pending. This cannot be certified by the isolated development environment, which has no real `ping` binary or physical suspend interface. Do not treat mocked commands, a paused container or a paused VM as a physical suspend/resume test.
 
@@ -66,4 +66,4 @@ Verify:
 
 Also perform an unclean-stop check in a disposable test run if required: termination without an orderly shutdown must leave an open session and last-seen evidence, not a fabricated network outage. Automated tests already cover process termination; physical power removal is not required by this procedure.
 
-Record hardware, OS/kernel, iputils/dependency versions, test times, observed statuses/gaps and the database location in the validation notes. Merge only after the real checks have been reviewed.
+Record hardware, OS/kernel, iputils/dependency versions, test times, observed statuses/gaps and the database location in the validation notes. The maintainer approved release 0.3.0 with the remaining physical check explicitly deferred. Keep that limitation in the release notes and use this procedure for future physical-hardware validation.
