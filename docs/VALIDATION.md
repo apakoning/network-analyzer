@@ -21,15 +21,18 @@ A 10,000-row synthetic historical dataset took approximately 0.995 seconds to pr
 
 Python 3.9's compatible Matplotlib dependency emitted upstream pyparsing deprecation warnings; these did not fail the checks.
 
-## Deployment check still required
+## Live deployment checks
 
-There is no real `ping` executable in the development environment. Packet-summary parsing and timeout behaviour were tested with simulated iputils output and real subprocess boundaries, not a live ICMP exchange. No actual Ookla bandwidth test was run. On the intended Linux host, run:
+The isolated development environment lacks real `ping`; automated tests use fixtures.
+The maintainer has now supplied real RHEL 9.9 collection, Ookla, export/report and
+PNG-generation results, plus RHEL 10.3 QEMU/KVM guest interruption/recovery evidence.
+See [the live RHEL validation record](validation-rhel-2026-12-29.md) for the exact
+runtime commit, observed output, scope and limitations.
 
-```bash
-python netlog_collect.py --once --source-host my-pc --source-collector wired
-```
-
-Inspect the `ping=`, `loss=`, `sent=`, `received=` and `speedtest=` output, then export and generate a report as described in [USAGE.md](../USAGE.md). Test controlled partial/total loss only against authorised lab targets. A real host smoke test remains necessary before relying on this for operational evidence.
+Physical-machine suspend/resume remains **pending**. The guest's scheduled RTC
+wake-up did not restore usable access as planned; recovery was observed after a
+virtual key event. That result must not be labelled an automatic wake-up or
+physical-hardware pass. The pre-merge physical validation requirement is unchanged.
 
 Stage one intentionally holds unresolved historical timestamps pending. It does not guess their UTC meaning or provide a general timestamp/source-editing interface. It also does not implement continuous monitoring, availability percentages, incident detection, systemd deployment or alerts.
 
@@ -41,6 +44,15 @@ New checks prove both token directions: a heartbeat from a separate connection b
 
 `001_initial.sql` is unchanged. The heartbeat process integration/crash test now inspects the compact liveness table. Raw measurements, shutdowns and gap events remain append-only; there is no general automatic evidence-pruning policy.
 
-The required real iputils and physical suspend/resume checks remain **pending**, not replaced by these automated tests. See [HARDWARE_SMOKE.md](HARDWARE_SMOKE.md) for the deployment-host procedure. Do not merge until those results are reviewed.
+Real iputils collection has now been observed in the maintainer's live runs.
+Physical suspend/resume remains **pending**; the guest interruption/recovery test
+is recorded separately. See [the live results](validation-rhel-2026-12-29.md) and
+[HARDWARE_SMOKE.md](HARDWARE_SMOKE.md). Do not mark the outstanding physical check
+passed from the VM test.
 
 The first follow-up CI attempt failed before tests because `ubuntu-latest` selected Ubuntu 26.04 and `setup-python` had no Python 3.9 build for it. CI is now pinned to Ubuntu 22.04, and matrix fail-fast is disabled so compatibility jobs can finish independently. This runner setup failure is not recorded as a successful test run.
+
+
+The corrected CI run passed all four matrix jobs, including pandas 3 compatibility:
+[Python Checks run 52399573653](https://github.com/apakoning/network-analyzer/actions/runs/52399573653).
+The supported pandas requirement remains below 3.0.

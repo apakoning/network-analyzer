@@ -1,6 +1,6 @@
 # Required pre-merge hardware smoke test
 
-Status: **pending on the deployment host**. This cannot be certified by the isolated development environment, which has no real `ping` binary or physical suspend interface. Do not treat mocked commands, a paused container or a paused VM as a physical suspend/resume test.
+Status: **partially completed**. Real RHEL 9.9 collection/reporting and RHEL 10.3 VM interruption/recovery results are [recorded separately](validation-rhel-2026-12-29.md). Physical suspend/resume remains pending. This cannot be certified by the isolated development environment, which has no real `ping` binary or physical suspend interface. Do not treat mocked commands, a paused container or a paused VM as a physical suspend/resume test.
 
 Use the actual Linux host, its iputils `ping`, a wired interface where available, and a working target that you are authorised to probe. Review the official Ookla CLI's terms manually before running it. Capture the command output and database for review. Run from the repository with its virtual environment activated.
 

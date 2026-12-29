@@ -97,7 +97,7 @@ MPLBACKEND=Agg python netlog_plot.py --log-file examples/sample-netlog.csv \
 MPLBACKEND=Agg python -m unittest discover -s tests -v
 ```
 
-The example is synthetic. Tests use simulated iputils output and temporary executable fixtures, never a real speed test. Live iputils validation on the deployment host is still required; the development environment lacks `ping`.
+The example is synthetic. Automated tests use simulated iputils output and temporary executable fixtures, never a real speed test. Separate [live RHEL results](docs/validation-rhel-2026-12-29.md) record successful RHEL 9.9 collection/reporting and RHEL 10.3 guest interruption/recovery. Physical suspend/resume remains untested.
 
 ## Origin and license
 
