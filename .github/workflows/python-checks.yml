@@ -4,10 +4,20 @@ permissions:
   contents: read
 jobs:
   checks:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
+    name: Python ${{ matrix.python-version }} / pandas ${{ matrix.pandas-series }}
     strategy:
+      fail-fast: false
       matrix:
-        python-version: ['3.9', '3.11']
+        include:
+          - python-version: '3.9'
+            pandas-series: '2'
+          - python-version: '3.11'
+            pandas-series: '2'
+          - python-version: '3.12'
+            pandas-series: '2'
+          - python-version: '3.12'
+            pandas-series: '3'
     env:
       MPLBACKEND: Agg
     steps:
@@ -16,10 +26,16 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install -r requirements.txt
-      - run: python -m py_compile netlog_collect.py netlog_data.py netlog_analyze.py netlog_plot.py
+      - name: Exercise pandas 3 compatibility without widening supported requirements
+        if: matrix.pandas-series == '3'
+        run: python -m pip install 'pandas>=3.0.6,<4.0'
+      - run: python -m pip check
+      - name: Record dependency versions
+        run: python -c "import sys, pandas, matplotlib; print(sys.version); print('pandas', pandas.__version__); print('matplotlib', matplotlib.__version__)"
+      - run: python -m py_compile netlog_collect.py netlog_store.py netlog_transfer.py netlog_db.py netlog_data.py netlog_analyze.py netlog_plot.py
       - run: bash -n netlog_watch.sh
       - run: python -m unittest discover -s tests -v
       - name: Exercise offline examples
         run: |
-          python netlog_analyze.py --log-file examples/sample-netlog.csv
-          python netlog_plot.py --log-file examples/sample-netlog.csv --speed-graph /tmp/speed.png --latency-graph /tmp/latency.png
+          python netlog_analyze.py --log-file examples/sample-netlog.csv --input-timezone UTC --timezone UTC
+          python netlog_plot.py --log-file examples/sample-netlog.csv --input-timezone UTC --timezone UTC --speed-graph /tmp/speed.png --latency-graph /tmp/latency.png

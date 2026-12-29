@@ -4,7 +4,9 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 DATA_DIR="${NETLOG_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/netlog}"
 STATE_DIR="${NETLOG_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/netlog}"
-LOG_FILE="${NETLOG_LOG_FILE:-$DATA_DIR/netlog.csv}"
+LOG_FILE="${NETLOG_LOG_FILE:-$DATA_DIR/netlog-export.csv}"
+DB_FILE="${NETLOG_DB_FILE:-$DATA_DIR/netlog.sqlite3}"
+REPORT_TIMEZONE="${NETLOG_TIMEZONE:-}"
 PYTHON="${NETLOG_PYTHON:-python3}"
 PID_FILE="$STATE_DIR/netlog_collect.pid"
 LOG_STDOUT="$STATE_DIR/netlog_collect.out"
@@ -31,14 +33,14 @@ case "$action" in
   start)
     if running; then echo "Collector already running with PID $PID"; exit 0; fi
     command -v "$PYTHON" >/dev/null || { echo "Python interpreter not found: $PYTHON" >&2; exit 1; }
-    command -v ping >/dev/null && command -v speedtest >/dev/null || { echo "Install ping and the official Ookla Speedtest CLI first." >&2; exit 1; }
-    nohup "$PYTHON" "$SCRIPT_DIR/netlog_collect.py" "$@" --log-file "$LOG_FILE" >> "$LOG_STDOUT" 2>&1 9>&- &
+    command -v ping >/dev/null || { echo "Install iputils ping first." >&2; exit 1; }
+    nohup "$PYTHON" "$SCRIPT_DIR/netlog_collect.py" "$@" --db "$DB_FILE" >> "$LOG_STDOUT" 2>&1 9>&- &
     PID=$!
     echo "$PID" > "$PID_FILE"
     sleep 0.3
     if ! running; then rm -f "$PID_FILE"; echo "Collector exited; see $LOG_STDOUT" >&2; exit 1; fi
     echo "Collector started with PID $PID"
-    echo "CSV: $LOG_FILE"
+    echo "Database: $DB_FILE"
     echo "Output log: $LOG_STDOUT"
     ;;
   stop)
@@ -49,8 +51,12 @@ case "$action" in
   status)
     if running; then echo "Collector is running with PID $PID"; else echo "Collector is not running."; fi
     ;;
-  analyze) "$PYTHON" "$SCRIPT_DIR/netlog_analyze.py" --log-file "$LOG_FILE" "$@" ;;
-  plot) "$PYTHON" "$SCRIPT_DIR/netlog_plot.py" --log-file "$LOG_FILE" --speed-graph "$DATA_DIR/netlog_speed.png" --latency-graph "$DATA_DIR/netlog_latency.png" "$@" ;;
-  tail) flock -u 9; tail -f -- "$LOG_FILE" ;;
+  analyze) [[ -n "$REPORT_TIMEZONE" ]] || { echo "Set NETLOG_TIMEZONE to an IANA timezone (or UTC)." >&2; exit 2; }
+    "$PYTHON" "$SCRIPT_DIR/netlog_db.py" --db "$DB_FILE" export "$LOG_FILE"
+    "$PYTHON" "$SCRIPT_DIR/netlog_analyze.py" --log-file "$LOG_FILE" --timezone "$REPORT_TIMEZONE" "$@" ;;
+  plot) [[ -n "$REPORT_TIMEZONE" ]] || { echo "Set NETLOG_TIMEZONE to an IANA timezone (or UTC)." >&2; exit 2; }
+    "$PYTHON" "$SCRIPT_DIR/netlog_db.py" --db "$DB_FILE" export "$LOG_FILE"
+    "$PYTHON" "$SCRIPT_DIR/netlog_plot.py" --log-file "$LOG_FILE" --timezone "$REPORT_TIMEZONE" --speed-graph "$DATA_DIR/netlog_speed.png" --latency-graph "$DATA_DIR/netlog_latency.png" "$@" ;;
+  tail) flock -u 9; tail -f -- "$LOG_STDOUT" ;;
   *) usage; exit 2 ;;
 esac
